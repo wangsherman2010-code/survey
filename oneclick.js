@@ -50,12 +50,16 @@ module.exports = function oneClick(ctx) {
     const accent = T.full(s.theme).accent, onAccent = T.contrast(accent, '#ffffff') >= 3 ? '#ffffff' : '#1f2430';
     const paras = (t) => String(t || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
       .map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
-    const btn = (q, o, i) => `<td width="50%" valign="top" style="padding:0 6px 10px 0"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>
+    const btn = (q, o, i, w) => `<td width="${w}%" valign="top" style="padding:0 6px 10px 0"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>
 <td bgcolor="${accent}" align="center" style="border-radius:8px;background:${accent}"><a href="${esc(voteUrl(base, s.slug, m, q, i))}" target="_blank" style="display:block;padding:12px 10px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:${onAccent};text-decoration:none;border-radius:8px">${esc(o)}</a></td>
 </tr></table></td>`;
     const qBlock = (q, n) => {
-      const rows = [];
-      for (let i = 0; i < q.options.length; i += 2) rows.push(`<tr>${q.options.slice(i, i + 2).map((o, j) => btn(q, o, i + j)).join('')}${q.options.length - i === 1 ? '<td width="50%"></td>' : ''}</tr>`);
+      const rows = [], per = q.options.length <= 3 ? q.options.length : 2, w = Math.floor(100 / per); // 2 or 3 to a row
+      for (let i = 0; i < q.options.length; i += per) {
+        const cells = q.options.slice(i, i + per).map((o, j) => btn(q, o, i + j, w));
+        while (cells.length < per) cells.push(`<td width="${w}%"></td>`);
+        rows.push(`<tr>${cells.join('')}</tr>`);
+      }
       return `<p style="margin:22px 0 8px;font-weight:bold">${n}. ${esc(q.label)}</p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px">${rows.join('')}</table>`;
     };

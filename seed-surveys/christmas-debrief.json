@@ -1,12 +1,44 @@
 {
-  "theme": { "bg": "#f3f5f7", "card": "#ffffff", "ink": "#1b2a35", "accent": "#772432", "heading": "#004165" },
+  "theme": {
+    "bg": "#f3f5f7",
+    "card": "#ffffff",
+    "ink": "#1b2a35",
+    "accent": "#772432",
+    "heading": "#004165"
+  },
   "title": "TMaK Christmas Party: thank you & debrief",
   "subtitle": "Thank you so much for being part of our TMaK Christmas party at the Kristin School Hockey Pavilion. Your RSVPs, the delicious plates you brought to share, and all your help with setting up, games and clean-up made it a truly warm and joyful afternoon. It was a real pleasure to celebrate the year together with you.\n\nWhile it is all still fresh, I would love to hold a short debrief session to capture what went well and what we could do even better next time. Your ideas will help shape our future club events.\n\nPlease click one button for each question below. One click is all it takes.",
   "thanks": "Thank you! Your answers are saved. Merry Christmas and a happy New Year!",
   "questions": [
-    { "id": "q1", "type": "choice", "required": true, "label": "Would you like to join a short debrief session?", "options": ["Yes, count me in", "Sorry, not this time"] },
-    { "id": "q2", "type": "choice", "label": "Which format suits you?", "options": ["Online", "In person"] },
-    { "id": "q3", "type": "choice", "label": "When suits you best?", "options": ["Between Christmas and New Year", "After New Year"] }
+    {
+      "id": "q1",
+      "type": "choice",
+      "required": true,
+      "label": "Would you like to join a short debrief session?",
+      "options": [
+        "Yes, count me in",
+        "Sorry, not this time"
+      ]
+    },
+    {
+      "id": "q2",
+      "type": "choice",
+      "label": "If yes, which format suits you?",
+      "options": [
+        "Online",
+        "Meet at Altura Coffee near Kristin (daytime)"
+      ]
+    },
+    {
+      "id": "q3",
+      "type": "choice",
+      "label": "If yes, when suits you best?",
+      "options": [
+        "The week before Christmas",
+        "Between Christmas and New Year",
+        "After New Year"
+      ]
+    }
   ],
   "retired": []
 }
