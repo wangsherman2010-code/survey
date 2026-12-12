@@ -148,6 +148,10 @@ ${done ? `<section class="card thanks oc"><div class="tick">✓</div><h2>${esc(s
         <p><b>Everyone at once from Gmail:</b> <a href="/admin/s/${slug}/invite/apps-script.txt" target="_blank" rel="noopener">open the Google Apps Script</a>, copy it all, paste it into a new project at <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a>, run <code>sendTestToMe</code> first, then <code>sendAll</code>. It sends each person their own email from your Gmail account (people without an email address are skipped).</p>
       </section>
       <section class="card"><h2>Preview${inv.members.length ? ` (as ${esc(inv.members[0].name)} sees it)` : ''}</h2><div class="emailpv">${preview}</div></section>
+      <section class="card" id="manual" hidden><h2>Copy this email by hand</h2>
+        <p class="muted">Your browser didn't allow automatic copying. Click <b>Select the email</b>, press Ctrl+C (⌘C on a Mac), then paste into the Gmail message.</p>
+        <p><button type="button" class="btn" id="manualSelect">Select the email</button> <a class="btn ghost" id="manualGmail" target="_blank" rel="noopener" href="#">Open Gmail</a></p>
+        <div class="emailpv" id="manualBody"></div></section>
       <div id="clip" class="clip" aria-hidden="true"></div>
       <script>
         (function () {
@@ -159,21 +163,44 @@ ${done ? `<section class="card thanks oc"><div class="tick">✓</div><h2>${esc(s
               .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Could not save.'); location.reload(); }); })
               .catch(function (e) { $('#status').textContent = e.message; $('#status').className = 'status bad'; });
           };
-          function copyHtml(html) { // copy as formatted text, so pasting into Gmail keeps the buttons
+          var EMAILS = ${JSON.stringify(Object.fromEntries(inv.members.map((m) => [m.token, emailHtml({ ...s, slug }, inv, m, base)]))).replace(/</g, '\\u003c')};
+          // Copy as formatted text so pasting into Gmail keeps the buttons. This must run straight away inside the
+          // click (browsers refuse clipboard writes after waiting for the network or after another window opens).
+          function copyHtml(html) {
             var box = $('#clip'); box.innerHTML = html;
-            var range = document.createRange(); range.selectNodeContents(box);
-            var sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
-            var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
-            sel.removeAllRanges(); box.innerHTML = '';
-            return ok;
+            var plain = box.innerText, done = false;
+            var onCopy = function (e) { e.clipboardData.setData('text/html', html); e.clipboardData.setData('text/plain', plain); e.preventDefault(); done = true; };
+            document.addEventListener('copy', onCopy);
+            try { document.execCommand('copy'); } catch (e) {}
+            document.removeEventListener('copy', onCopy);
+            if (!done) { // older approach: select the rendered email and copy the selection
+              var range = document.createRange(); range.selectNodeContents(box);
+              var sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+              try { done = document.execCommand('copy'); } catch (e) {}
+              sel.removeAllRanges();
+            }
+            box.innerHTML = '';
+            if (done) return Promise.resolve();
+            if (navigator.clipboard && window.ClipboardItem) return navigator.clipboard.write([new ClipboardItem({
+              'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) })]);
+            return Promise.reject();
           }
+          function manual(html, gmail) { // last resort: show the email so it can be selected and copied by hand
+            $('#manualBody').innerHTML = html; $('#manual').hidden = false;
+            $('#manualGmail').hidden = !gmail; $('#manualGmail').href = gmail || '#';
+            $('#manual').scrollIntoView({ behavior: 'smooth' });
+          }
+          $('#manualSelect').onclick = function () {
+            var range = document.createRange(); range.selectNodeContents($('#manualBody'));
+            var sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+          };
           document.querySelectorAll('.copy').forEach(function (b) { b.onclick = function () {
-            var gmail = b.dataset.gmail, win = gmail ? window.open('', '_blank') : null; // open now, while the click still counts
-            fetch('/api/admin/survey/${slug}/invite/email/' + b.dataset.token).then(function (r) { return r.json(); }).then(function (j) {
-              if (!copyHtml(j.html)) throw 0;
-              b.textContent = 'Copied ✓'; b.classList.add('ghost');
-              if (win) win.location = gmail;
-            }).catch(function () { if (win) win.close(); alert('Could not copy. Please try again.'); });
+            var html = EMAILS[b.dataset.token], gmail = b.dataset.gmail;
+            if (!html) return location.reload(); // list changed since the page loaded
+            copyHtml(html).then(function () {
+              b.textContent = 'Copied ✓ now paste in Gmail'; b.classList.add('ghost');
+            }, function () { manual(html, gmail); });
+            if (gmail) window.open(gmail, '_blank', 'noopener');
           }; });
         })();
       </script>`);
