@@ -47,11 +47,14 @@ module.exports = function oneClick(ctx) {
   // Email body for one person. Plain tables and inline styles only, so it survives pasting into Gmail
   // and looks right in Gmail, Outlook and phone mail apps.
   function emailHtml(s, inv, m, base) {
-    const accent = T.full(s.theme).accent, onAccent = T.contrast(accent, '#ffffff') >= 3 ? '#ffffff' : '#1f2430';
+    // Buttons use dark coloured text on a light tint, never white text: Gmail can drop background colours when an
+    // email is pasted into it, and white text would then vanish. This way the worst case is still a readable link.
+    const accent = T.full(s.theme).accent;
+    const tint = '#' + [1, 3, 5].map((k) => Math.round(parseInt(accent.substr(k, 2), 16) * 0.12 + 255 * 0.88).toString(16).padStart(2, '0')).join('');
     const paras = (t) => String(t || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
       .map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
     const btn = (q, o, i, w) => `<td width="${w}%" valign="top" style="padding:0 6px 10px 0"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>
-<td bgcolor="${accent}" align="center" style="border-radius:8px;background:${accent}"><a href="${esc(voteUrl(base, s.slug, m, q, i))}" target="_blank" style="display:block;padding:12px 10px;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:${onAccent};text-decoration:none;border-radius:8px">${esc(o)}</a></td>
+<td bgcolor="${tint}" align="center" style="border:2px solid ${accent};border-radius:8px;background:${tint}"><a href="${esc(voteUrl(base, s.slug, m, q, i))}" target="_blank" style="display:block;padding:12px 10px;background-color:${tint};text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:${accent};text-decoration:none;border-radius:8px">${esc(o)}</a></td>
 </tr></table></td>`;
     const qBlock = (q, n) => {
       const rows = [], per = q.options.length <= 3 ? q.options.length : 2, w = Math.floor(100 / per); // 2 or 3 to a row
@@ -143,9 +146,9 @@ ${done ? `<section class="card thanks oc"><div class="tick">✓</div><h2>${esc(s
       <div class="savebar"><span id="status" class="status"></span><button class="btn" id="save" type="button">Save</button></div>
       <section class="card"><h2>3. Send it</h2>
         <p class="muted">${answered} of ${inv.members.length} ${inv.members.length === 1 ? 'person has' : 'people have'} answered.</p>
-        <p><b>One at a time from Gmail:</b> click <i>Copy email &amp; open Gmail</i>. Gmail opens a new message with the address and subject filled in. Click in the message body and paste (Ctrl+V, or ⌘V on a Mac).</p>
+        <p><b>One at a time from Gmail:</b> click <i>Copy email &amp; open Gmail</i>. Gmail opens a new message with the address and subject filled in. Click in the message body and paste (Ctrl+V, or ⌘V on a Mac). If the buttons turn into plain text, click ⋮ (More options) at the bottom of the Gmail message and untick <i>Plain text mode</i>, then paste again.</p>
         ${inv.members.length ? `<div class="tablewrap"><table class="invites"><thead><tr><th>Person</th>${qs.map((q) => `<th>${esc(q.label)}</th>`).join('')}<th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">Nobody on the list yet.</p>'}
-        <p><b>Everyone at once from Gmail:</b> <a href="/admin/s/${slug}/invite/apps-script.txt" target="_blank" rel="noopener">open the Google Apps Script</a>, copy it all, paste it into a new project at <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a>, run <code>sendTestToMe</code> first, then <code>sendAll</code>. It sends each person their own email from your Gmail account (people without an email address are skipped).</p>
+        <p><b>Most reliable: Gmail drafts for everyone.</b> <a href="/admin/s/${slug}/invite/apps-script.txt" target="_blank" rel="noopener">Open the Google Apps Script</a>, copy it all, paste it into a new project at <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a> and run <code>createDrafts</code>. Each person's email, buttons included, appears in your Gmail <i>Drafts</i> folder: open each one and click Send. (People without an email address are skipped.)</p>
       </section>
       <section class="card"><h2>Preview${inv.members.length ? ` (as ${esc(inv.members[0].name)} sees it)` : ''}</h2><div class="emailpv">${preview}</div></section>
       <section class="card" id="manual" hidden><h2>Copy this email by hand</h2>
@@ -210,16 +213,24 @@ ${done ? `<section class="card thanks oc"><div class="tick">✓</div><h2>${esc(s
     const inv = loadInvite(slug, s), base = baseUrl(req);
     const mails = inv.members.filter((m) => m.email).map((m) => ({ to: m.email, name: m.name, html: emailHtml({ ...s, slug }, inv, m, base) }));
     const testHtml = inv.members.length ? emailHtml({ ...s, slug }, inv, inv.members[0], base) : '';
-    return `// Sends "${inv.subject.replace(/[\r\n]/g, ' ')}" from your own Gmail, one personal email per person.
+    return `// Puts "${inv.subject.replace(/[\r\n]/g, ' ')}" in your own Gmail, one personal email per person, buttons included.
 // 1. Go to https://script.google.com, click "New project", delete what is there and paste all of this.
-// 2. Choose sendTestToMe in the function list at the top and click Run. Allow access when Google asks.
-//    Check the test email in your inbox (its buttons answer as ${JSON.stringify(inv.members[0] ? inv.members[0].name : '')}, so don't click them, or clear that answer afterwards).
-// 3. Choose sendAll and click Run. Gmail lets a personal account send about 100 of these a day.
+// 2. Choose createDrafts in the function list at the top and click Run. Allow access when Google asks.
+//    Each person's email now waits in your Gmail "Drafts" folder. Open each one, check it and click Send.
+//    (Don't click the buttons in a draft: they answer as that person.)
+// Or choose sendAll to send them all straight away. Gmail lets a personal account send about 100 a day.
 var SUBJECT = ${JSON.stringify(inv.subject)};
 var MAILS = ${JSON.stringify(mails, null, 1)};
 
 function sendTestToMe() {
   GmailApp.sendEmail(Session.getActiveUser().getEmail(), '[TEST] ' + SUBJECT, 'Please view this email in HTML.', { htmlBody: ${JSON.stringify(testHtml)} });
+}
+
+function createDrafts() {
+  MAILS.forEach(function (m) {
+    GmailApp.createDraft(m.to, SUBJECT, 'Please view this email in HTML.', { htmlBody: m.html });
+    Logger.log('Draft ready for ' + m.name + ' <' + m.to + '>');
+  });
 }
 
 function sendAll() {
