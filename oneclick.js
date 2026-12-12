@@ -11,6 +11,10 @@ module.exports = function oneClick(ctx) {
   fs.mkdirSync(INV_DIR, { recursive: true });
   const invFile = (slug) => path.join(INV_DIR, slug + '.json');
   const choiceQs = (s) => s.questions.filter((q) => q.type === 'choice');
+  // When the first choose-one question has "skipRestWhen" answers (e.g. "Sorry, not this time"), the email shows
+  // only that question; the page it opens asks the rest, unless one of those answers was given.
+  const gate = (s) => { const f = choiceQs(s)[0]; return f && Array.isArray(f.skipRestWhen) && f.skipRestWhen.length ? f : null; };
+  const emailQs = (s) => (gate(s) ? [gate(s)] : choiceQs(s));
   const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 
   const loadInvite = (slug, s) => (fs.existsSync(invFile(slug))
@@ -63,13 +67,13 @@ module.exports = function oneClick(ctx) {
         while (cells.length < per) cells.push(`<td width="${w}%"></td>`);
         rows.push(`<tr>${cells.join('')}</tr>`);
       }
-      return `<p style="margin:22px 0 8px;font-weight:bold">${n}. ${esc(q.label)}</p>
+      return `<p style="margin:22px 0 8px;font-weight:bold">${n ? n + '. ' : ''}${esc(q.label)}</p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px">${rows.join('')}</table>`;
     };
     return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#1f2430;max-width:560px">
 <p style="margin:0 0 14px">Hi ${esc(firstName(m.name))},</p>
 ${paras(inv.message)}
-${choiceQs(s).map((q, i) => qBlock(q, i + 1)).join('\n')}
+${emailQs(s).length === 1 ? qBlock(emailQs(s)[0], 0) : emailQs(s).map((q, i) => qBlock(q, i + 1)).join('\n')}
 <p style="margin:18px 0 14px;font-size:13px;color:#6b7280">One click saves your answer. Clicked the wrong one? Just click another, and your latest click counts.</p>
 ${paras(inv.signoff)}
 </div>`;
@@ -81,8 +85,10 @@ ${paras(inv.signoff)}
     const style = vars ? `<style>html:root{${Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';')}}</style>` : '';
     const answers = { ...((saved && saved.answers) || {}) };
     if (pending) answers[pending.q.id] = pending.value;
-    const qs = choiceQs(s);
+    const g = gate(s), stop = !!(g && g.skipRestWhen.includes(answers[g.id]));
+    const qs = stop ? [g] : choiceQs(s);
     const done = qs.every((q) => answers[q.id]);
+    const left = qs.filter((q) => !answers[q.id]).length;
     const cards = qs.map((q) => `<section class="card"><h3>${esc(q.label)}</h3><div class="choices">${q.options.map((o, i) =>
       `<a class="chip${answers[q.id] === o ? ' on' : ''}" href="/r/${slug}/${m.token}?q=${encodeURIComponent(q.id)}&a=${i}" aria-pressed="${answers[q.id] === o}">${esc(o)}</a>`).join('')}</div></section>`).join('');
     const status = pending
@@ -93,7 +99,7 @@ ${paras(inv.signoff)}
     // that open every link don't cast votes on people's behalf.
     const script = pending ? `<script>
       fetch('/api/r/${slug}/${m.token}', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: ${JSON.stringify(pending.q.id)}, a: ${pending.i} }) })
-        .then(function (r) { if (!r.ok) throw 0; document.getElementById('status').textContent = '✓ Got it: ' + ${JSON.stringify(pending.value)} + '. Tap a different button any time to change it.';
+        .then(function (r) { if (!r.ok) throw 0; document.getElementById('status').textContent = '✓ Got it: ' + ${JSON.stringify(pending.value)} + '. ' + ${JSON.stringify(left ? `Just ${left} more quick question${left === 1 ? '' : 's'} below.` : 'Tap a different button any time to change it.')};
           history.replaceState(null, '', '/r/${slug}/${m.token}'); })
         .catch(function () { var st = document.getElementById('status'); st.textContent = 'Sorry, that did not save. Please tap the button again.'; st.className = 'err'; });
     </script>` : '';
@@ -136,7 +142,7 @@ ${done ? `<section class="card thanks oc"><div class="tick">✓</div><h2>${esc(s
       <section class="card"><h2>1. The email</h2>
         <label class="field"><span>Subject</span><input id="subject" maxlength="150" value="${esc(inv.subject)}"></label>
         <label class="field"><span>Message (goes after "Hi first-name,". Leave a blank line between paragraphs.)</span><textarea id="message" rows="10">${esc(inv.message)}</textarea></label>
-        <p class="muted">The buttons come next: one row for each choose-one question of this survey (${qs.length ? qs.map((q) => esc(q.label)).join(' · ') : '<b>this survey has no choose-one questions yet</b>'}).</p>
+        <p class="muted">The buttons come next: ${gate(s) ? `the first question only (${esc(gate(s).label)}). The page each button opens asks the rest, except after “${gate(s).skipRestWhen.map(esc).join('” or “')}”.` : `one row for each choose-one question of this survey (${qs.length ? qs.map((q) => esc(q.label)).join(' · ') : '<b>this survey has no choose-one questions yet</b>'}).`}</p>
         <label class="field"><span>Sign-off</span><textarea id="signoff" rows="3">${esc(inv.signoff)}</textarea></label>
       </section>
       <section class="card"><h2>2. Who gets it</h2>
