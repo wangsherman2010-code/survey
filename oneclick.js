@@ -47,11 +47,14 @@ module.exports = function oneClick(ctx) {
   // Email body for one person. Plain tables and inline styles only, so it survives pasting into Gmail
   // and looks right in Gmail, Outlook and phone mail apps.
   function emailHtml(s, inv, m, base) {
-    const accent = T.full(s.theme).accent, onAccent = T.contrast(accent, '#ffffff') >= 3 ? '#ffffff' : '#1f2430';
+    // Buttons use dark coloured text on a light tint, never white text: Gmail can drop background colours when an
+    // email is pasted into it, and white text would then vanish. This way the worst case is still a readable link.
+    const accent = T.full(s.theme).accent;
+    const tint = '#' + [1, 3, 5].map((k) => Math.round(parseInt(accent.substr(k, 2), 16) * 0.12 + 255 * 0.88).toString(16).padStart(2, '0')).join('');
     const paras = (t) => String(t || '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
       .map((p) => `<p style="margin:0 0 14px">${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
     const btn = (q, o, i, w) => `<td width="${w}%" valign="top" style="padding:0 6px 10px 0"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>
-<td bgcolor="${accent}" align="center" style="border-radius:8px;background:${accent}"><a href="${esc(voteUrl(base, s.slug, m, q, i))}" target="_blank" style="display:block;background-color:${accent};border-top:12px solid ${accent};border-bottom:12px solid ${accent};border-left:10px solid ${accent};border-right:10px solid ${accent};text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:${onAccent};text-decoration:none;border-radius:8px">${esc(o)}</a></td>
+<td bgcolor="${tint}" align="center" style="border:2px solid ${accent};border-radius:8px;background:${tint}"><a href="${esc(voteUrl(base, s.slug, m, q, i))}" target="_blank" style="display:block;padding:12px 10px;background-color:${tint};text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:${accent};text-decoration:none;border-radius:8px">${esc(o)}</a></td>
 </tr></table></td>`;
     const qBlock = (q, n) => {
       const rows = [], per = q.options.length <= 3 ? q.options.length : 2, w = Math.floor(100 / per); // 2 or 3 to a row
