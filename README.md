@@ -32,6 +32,8 @@ For a quick poll inside an email (for example the Christmas party thank-you and 
    - one at a time: **Copy email & open Gmail** copies that person's email and opens a Gmail message with the address and subject filled in. Paste into the body; or
    - all at once: open the generated Google Apps Script, paste it into a new project at script.google.com, run `sendTestToMe`, then `sendAll`.
 
+If the survey's first choose-one question lists `skipRestWhen` answers in its JSON (the debrief survey uses `"skipRestWhen": ["Sorry, not this time"]`), the email shows only that first question. Its page asks the remaining questions, unless one of those answers was picked, in which case it just says thank you.
+
 A click on a button opens a small "Thanks, got it!" page that saves the answer and shows the other questions, so people can answer the rest there too. A later click replaces their answer. The answer is saved by the page's script, not the link itself, so mail security scanners that open links don't vote for people. Answers appear on the normal results page and CSV, one row per person, under their name.
 
 `BASE_URL` must be set, because the email's links are built from it.

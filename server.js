@@ -124,6 +124,9 @@ function normalizeSurvey(input, old) {
       const options = [...new Set((Array.isArray(q.options) ? q.options : []).map((o) => str(o, 60)).filter(Boolean))];
       if (options.length < 2 || options.length > 10) return err(`Question ${num}: give between 2 and 10 different choices.`);
       out.options = options;
+      if (q.type === 'choice' && Array.isArray(q.skipRestWhen)) { // see oneclick.js: answers that end a one-click email survey
+        const skip = options.filter((o) => q.skipRestWhen.includes(o)); if (skip.length) out.skipRestWhen = skip;
+      }
       if (q.followUp && typeof q.followUp === 'object') {
         const fl = str(q.followUp.label, 300);
         if (!fl) return err(`Question ${num}: the follow-up question needs some wording.`);
