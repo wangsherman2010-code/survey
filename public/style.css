@@ -77,3 +77,11 @@ code{background:var(--line);padding:2px 6px;border-radius:6px}.admin a{color:var
 .delbtn{background:none;border:0;color:#b3382c;font:inherit;font-size:.85rem;text-decoration:underline;cursor:pointer;padding:0;margin-top:10px}
 
 .hint{margin:-6px 0 10px;font-size:.85rem;color:var(--muted)}
+
+/* one-click email answers */
+a.chip{text-decoration:none;display:inline-block}.thanks.oc{padding:32px 18px}
+.tablewrap{overflow-x:auto}.invites{width:100%;border-collapse:collapse;font-size:.9rem}.invites th{text-align:left;font-size:.8rem;color:var(--muted);font-weight:600}
+.invites th,.invites td{padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}.invites td small{display:block;color:var(--muted)}
+.invites .acts{white-space:nowrap}.admin .invites .btn{padding:8px 12px;font-size:.85rem;margin:0 8px 4px 0}
+.emailpv{background:#fff;color:#1f2430;border-radius:10px;padding:18px;border:1px solid var(--line)}
+.clip{position:fixed;left:-9999px;top:0;background:#fff}

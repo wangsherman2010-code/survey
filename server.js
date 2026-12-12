@@ -218,7 +218,7 @@ async function adminHome(req) {
       <h2>${esc(s.title)}</h2><p><a href="${esc(url)}">${esc(url)}</a></p><p class="muted">${n} response${n === 1 ? '' : 's'}</p>
       <p><a class="btn" href="/admin/s/${slug}">Results</a> <a class="btn ghost" href="/admin/s/${slug}/edit">Edit questions</a>
       <a class="btn ghost" href="/qr/${slug}.svg" download="${slug}-qr.svg">Download QR</a>
-      <a class="btn ghost" href="/admin/s/${slug}/export.csv">CSV</a></p></div></section>`;
+      <a class="btn ghost" href="/admin/s/${slug}/export.csv">CSV</a> <a class="btn ghost" href="/admin/s/${slug}/invite">Email one-click answers</a></p></div></section>`;
   }));
   const opts = slugs.map((s) => `<option value="${s}">${esc(loadSurvey(s).title)}</option>`).join('');
   return page('Surveys', `<h1>Your surveys</h1>
@@ -291,7 +291,7 @@ async function adminSurvey(req, slug) {
   return page(`Results – ${s.title}`, `<h1>${esc(s.title)}</h1>
     <section class="card qr"><div class="qrbox">${await qrSvg(url, 1)}</div><div><h2>Scan to respond</h2><p><a href="${esc(url)}">${esc(url)}</a></p>
     <p><a class="btn" href="/admin/s/${slug}/edit">Edit questions</a> <a class="btn ghost" href="/admin/s/${slug}/export.csv">Download CSV</a>
-    <a class="btn ghost" href="/qr/${slug}.svg" download="${slug}-qr.svg">Download QR (SVG)</a></p></div></section>
+    <a class="btn ghost" href="/qr/${slug}.svg" download="${slug}-qr.svg">Download QR (SVG)</a> <a class="btn ghost" href="/admin/s/${slug}/invite">Email one-click answers</a></p></div></section>
     <div class="resbar"><h2>${rs.length} response${rs.length === 1 ? '' : 's'}</h2>
       <div class="seg" role="tablist"><button type="button" data-v="submission">By submission</button><button type="button" data-v="question">By question</button></div></div>
     <div id="v-submission">${bySubmission}</div>
@@ -337,6 +337,8 @@ const adminEditPage = (slug, s) => page(`Edit – ${s.title}`, `<h1>Edit survey<
   <section class="card danger"><h3>Delete this survey</h3><p class="muted">The survey and its link stop working. Its responses are archived on the server, not shown anywhere.</p><button class="btn danger" id="del" type="button">Delete survey</button></section>`,
   { script: '<script src="/theme.js"></script><script src="/admin-edit.js"></script>' });
 
+const oneclick = require('./oneclick.js')({ fs, path, crypto, DATA_DIR, T, esc, page, loadSurvey, loadResponses, writeResponses, baseUrl });
+
 // ---------- server ----------
 const server = http.createServer(async (req, res) => {
   try {
@@ -350,7 +352,10 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method !== 'GET' && req.method !== 'HEAD' && !sameOrigin(req)) return send(403, 'Forbidden', 'text/plain');
 
+    const tools = { send, json, redirect, jsonBody, readBody };
+
     // ----- public -----
+    if (await oneclick.handle(req, p, { ...tools, isAdmin: false })) return;
     if (req.method === 'GET' && p === '/') {
       const all = listSurveys();
       if (all.length === 1) return redirect(`/s/${all[0]}`);
@@ -406,6 +411,7 @@ const server = http.createServer(async (req, res) => {
       if (!authed) return redirect('/admin');
 
       if (req.method === 'GET' && p === '/admin') return send(200, await adminHome(req));
+      if (await oneclick.handle(req, p, { ...tools, isAdmin: true })) return;
       if (req.method === 'GET' && (m = p.match(/^\/admin\/s\/([^/]+)$/))) return loadSurvey(m[1]) ? send(200, await adminSurvey(req, m[1])) : send(404, 'Not found', 'text/plain');
       if (req.method === 'GET' && (m = p.match(/^\/admin\/s\/([^/]+)\/edit$/))) return loadSurvey(m[1]) ? send(200, adminEditPage(m[1], loadSurvey(m[1]))) : send(404, 'Not found', 'text/plain');
       if (req.method === 'GET' && (m = p.match(/^\/admin\/s\/([^/]+)\/export\.csv$/))) {
